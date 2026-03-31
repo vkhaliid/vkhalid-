@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flow Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;700;900&family=IBM+Plex+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+–bg: #060810;
+–surface: #0d1017;
+–card: #111520;
+–border: rgba(255,255,255,0.06);
+–green: #00e5a0;
+–red: #ff4d6d;
+–blue: #4d9fff;
+–yellow: #f5c842;
+–text: #e8eaf0;
+–muted: rgba(232,234,240,0.4);
+–mono: ‘IBM Plex Mono’, monospace;
+}
+
+body {
+background: var(–bg);
+color: var(–text);
+font-family: ‘Tajawal’, sans-serif;
+min-height: 100vh;
+padding: 20px 16px 40px;
+}
+
+/* Animated background */
+body::before {
+content: ‘’;
+position: fixed;
+inset: 0;
+background:
+radial-gradient(ellipse 600px 400px at 10% 20%, rgba(0,229,160,0.04) 0%, transparent 60%),
+radial-gradient(ellipse 500px 300px at 90% 80%, rgba(77,159,255,0.05) 0%, transparent 60%);
+pointer-events: none;
+z-index: 0;
+}
+
+.wrap {
+position: relative;
+z-index: 1;
+max-width: 520px;
+margin: 0 auto;
+}
+
+/* Header */
+header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+margin-bottom: 24px;
+padding-bottom: 16px;
+border-bottom: 1px solid var(–border);
+}
+
+.logo {
+display: flex;
+align-items: center;
+gap: 10px;
+}
+
+.logo-dot {
+width: 10px; height: 10px;
+border-radius: 50%;
+background: var(–green);
+box-shadow: 0 0 10px var(–green);
+animation: blink 2s ease-in-out infinite;
+}
+
+@keyframes blink {
+0%,100% { opacity: 1; } 50% { opacity: 0.3; }
+}
+
+.logo h1 {
+font-size: 18px;
+font-weight: 900;
+letter-spacing: 1px;
+}
+
+.logo span { color: var(–green); }
+
+.last-update {
+font-family: var(–mono);
+font-size: 10px;
+color: var(–muted);
+text-align: left;
+}
+
+/* Refresh button */
+.refresh-btn {
+background: rgba(0,229,160,0.1);
+border: 1px solid rgba(0,229,160,0.25);
+color: var(–green);
+font-family: ‘Tajawal’, sans-serif;
+font-size: 13px;
+font-weight: 700;
+padding: 8px 16px;
+border-radius: 8px;
+cursor: pointer;
+transition: all 0.2s;
+display: flex;
+align-items: center;
+gap: 6px;
+margin-bottom: 20px;
+width: 100%;
+justify-content: center;
+}
+
+.refresh-btn:hover { background: rgba(0,229,160,0.18); }
+.refresh-btn:active { transform: scale(0.98); }
+.refresh-btn.loading { opacity: 0.6; pointer-events: none; }
+
+.spin { display: inline-block; }
+.spin.active { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Market status */
+.market-status {
+display: flex;
+align-items: center;
+gap: 8px;
+font-size: 12px;
+color: var(–muted);
+margin-bottom: 20px;
+padding: 8px 14px;
+background: var(–surface);
+border-radius: 8px;
+border: 1px solid var(–border);
+}
+
+.status-dot {
+width: 7px; height: 7px;
+border-radius: 50%;
+background: var(–muted);
+}
+
+.status-dot.open { background: var(–green); box-shadow: 0 0 6px var(–green); animation: blink 2s infinite; }
+.status-dot.closed { background: var(–red); }
+
+/* ETF Cards */
+.etf-card {
+background: var(–card);
+border: 1px solid var(–border);
+border-radius: 16px;
+padding: 20px;
+margin-bottom: 14px;
+position: relative;
+overflow: hidden;
+transition: border-color 0.3s;
+}
+
+.etf-card::before {
+content: ‘’;
+position: absolute;
+top: 0; left: 0; right: 0;
+height: 2px;
+background: linear-gradient(90deg, transparent, var(–accent-color), transparent);
+opacity: 0.6;
+}
+
+.etf-card[data-symbol=“QQQ”] { –accent-color: var(–blue); }
+.etf-card[data-symbol=“SPY”] { –accent-color: var(–yellow); }
+.etf-card[data-symbol=“IWM”] { –accent-color: #b46fff; }
+
+.etf-header {
+display: flex;
+align-items: flex-start;
+justify-content: space-between;
+margin-bottom: 16px;
+}
+
+.etf-symbol {
+font-family: var(–mono);
+font-size: 22px;
+font-weight: 700;
+color: var(–accent-color);
+}
+
+.etf-name {
+font-size: 11px;
+color: var(–muted);
+margin-top: 2px;
+}
+
+.etf-price-wrap { text-align: left; }
+
+.etf-price {
+font-family: var(–mono);
+font-size: 22px;
+font-weight: 700;
+}
+
+.etf-change {
+font-family: var(–mono);
+font-size: 12px;
+margin-top: 2px;
+text-align: left;
+}
+
+.up { color: var(–green); }
+.down { color: var(–red); }
+.neutral { color: var(–muted); }
+
+/* Stats grid */
+.stats-grid {
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 10px;
+margin-bottom: 14px;
+}
+
+.stat-box {
+background: rgba(255,255,255,0.03);
+border: 1px solid var(–border);
+border-radius: 10px;
+padding: 12px;
+}
+
+.stat-label {
+font-size: 10px;
+letter-spacing: 1.5px;
+text-transform: uppercase;
+color: var(–muted);
+margin-bottom: 6px;
+}
+
+.stat-value {
+font-family: var(–mono);
+font-size: 16px;
+font-weight: 700;
+}
+
+/* Flow bar */
+.flow-section { margin-top: 4px; }
+
+.flow-label {
+display: flex;
+justify-content: space-between;
+font-size: 11px;
+color: var(–muted);
+margin-bottom: 6px;
+}
+
+.flow-bar-wrap {
+height: 8px;
+background: rgba(255,77,109,0.2);
+border-radius: 4px;
+overflow: hidden;
+position: relative;
+}
+
+.flow-bar-fill {
+height: 100%;
+border-radius: 4px;
+background: var(–green);
+transition: width 1s cubic-bezier(0.4,0,0.2,1);
+position: relative;
+}
+
+.flow-bar-fill::after {
+content: ‘’;
+position: absolute;
+right: 0; top: 0; bottom: 0;
+width: 20px;
+background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3));
+border-radius: 4px;
+}
+
+/* Volume spark */
+.spark-wrap {
+display: flex;
+align-items: flex-end;
+gap: 3px;
+height: 32px;
+margin-top: 12px;
+}
+
+.spark-bar {
+flex: 1;
+background: rgba(255,255,255,0.1);
+border-radius: 2px 2px 0 0;
+transition: height 0.5s ease, background 0.3s;
+min-height: 3px;
+}
+
+.spark-bar.highlight { background: var(–accent-color); }
+
+/* Error / loading */
+.card-overlay {
+position: absolute;
+inset: 0;
+background: rgba(6,8,16,0.85);
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+border-radius: 16px;
+gap: 8px;
+font-size: 13px;
+color: var(–muted);
+}
+
+.card-overlay.hidden { display: none; }
+
+.loader {
+width: 28px; height: 28px;
+border: 2px solid var(–border);
+border-top-color: var(–green);
+border-radius: 50%;
+animation: spin 0.8s linear infinite;
+}
+
+/* Footer */
+footer {
+margin-top: 24px;
+text-align: center;
+font-size: 11px;
+color: var(–muted);
+line-height: 1.8;
+}
+
+footer a { color: var(–muted); }
+
+/* Auto refresh countdown */
+.countdown {
+font-family: var(–mono);
+font-size: 10px;
+color: var(–muted);
+text-align: center;
+margin-bottom: 12px;
+}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      <h1>FLOW <span>TRACKER</span></h1>
+    </div>
+    <div class="last-update">
+      آخر تحديث<br>
+      <span id="lastUpdateTime">—</span>
+    </div>
+  </header>
+
+  <div class="market-status">
+    <div class="status-dot" id="marketDot"></div>
+    <span id="marketStatusText">جاري التحقق من السوق...</span>
+  </div>
+
+  <button class="refresh-btn" id="refreshBtn" onclick="fetchAll()">
+    <span class="spin" id="spinIcon">↻</span>
+    تحديث البيانات الآن
+  </button>
+
+  <div class="countdown" id="countdown"></div>
+
+  <!-- QQQ -->
+
+  <div class="etf-card" data-symbol="QQQ">
+    <div class="card-overlay" id="overlay-QQQ"><div class="loader"></div><span>جاري التحميل...</span></div>
+    <div class="etf-header">
+      <div>
+        <div class="etf-symbol">QQQ</div>
+        <div class="etf-name">Invesco Nasdaq 100</div>
+      </div>
+      <div class="etf-price-wrap">
+        <div class="etf-price" id="price-QQQ">—</div>
+        <div class="etf-change" id="change-QQQ">—</div>
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-label">حجم اليوم</div>
+        <div class="stat-value" id="vol-QQQ">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">متوسط 30 يوم</div>
+        <div class="stat-value" id="avgvol-QQQ">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">السيولة (مليار $)</div>
+        <div class="stat-value" id="liq-QQQ">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">نسبة السيولة</div>
+        <div class="stat-value" id="liqratio-QQQ">—</div>
+      </div>
+    </div>
+    <div class="flow-section">
+      <div class="flow-label">
+        <span>🔴 تدفق خارج</span>
+        <span id="flowpct-QQQ">—</span>
+        <span>تدفق داخل 🟢</span>
+      </div>
+      <div class="flow-bar-wrap">
+        <div class="flow-bar-fill" id="flowbar-QQQ" style="width:50%"></div>
+      </div>
+    </div>
+    <div class="spark-wrap" id="spark-QQQ"></div>
+  </div>
+
+  <!-- SPY -->
+
+  <div class="etf-card" data-symbol="SPY">
+    <div class="card-overlay" id="overlay-SPY"><div class="loader"></div><span>جاري التحميل...</span></div>
+    <div class="etf-header">
+      <div>
+        <div class="etf-symbol">SPY</div>
+        <div class="etf-name">SPDR S&P 500</div>
+      </div>
+      <div class="etf-price-wrap">
+        <div class="etf-price" id="price-SPY">—</div>
+        <div class="etf-change" id="change-SPY">—</div>
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-label">حجم اليوم</div>
+        <div class="stat-value" id="vol-SPY">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">متوسط 30 يوم</div>
+        <div class="stat-value" id="avgvol-SPY">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">السيولة (مليار $)</div>
+        <div class="stat-value" id="liq-SPY">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">نسبة السيولة</div>
+        <div class="stat-value" id="liqratio-SPY">—</div>
+      </div>
+    </div>
+    <div class="flow-section">
+      <div class="flow-label">
+        <span>🔴 تدفق خارج</span>
+        <span id="flowpct-SPY">—</span>
+        <span>تدفق داخل 🟢</span>
+      </div>
+      <div class="flow-bar-wrap">
+        <div class="flow-bar-fill" id="flowbar-SPY" style="width:50%"></div>
+      </div>
+    </div>
+    <div class="spark-wrap" id="spark-SPY"></div>
+  </div>
+
+  <!-- IWM -->
+
+  <div class="etf-card" data-symbol="IWM">
+    <div class="card-overlay" id="overlay-IWM"><div class="loader"></div><span>جاري التحميل...</span></div>
+    <div class="etf-header">
+      <div>
+        <div class="etf-symbol">IWM</div>
+        <div class="etf-name">iShares Russell 2000</div>
+      </div>
+      <div class="etf-price-wrap">
+        <div class="etf-price" id="price-IWM">—</div>
+        <div class="etf-change" id="change-IWM">—</div>
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-label">حجم اليوم</div>
+        <div class="stat-value" id="vol-IWM">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">متوسط 30 يوم</div>
+        <div class="stat-value" id="avgvol-IWM">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">السيولة (مليار $)</div>
+        <div class="stat-value" id="liq-IWM">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">نسبة السيولة</div>
+        <div class="stat-value" id="liqratio-IWM">—</div>
+      </div>
+    </div>
+    <div class="flow-section">
+      <div class="flow-label">
+        <span>🔴 تدفق خارج</span>
+        <span id="flowpct-IWM">—</span>
+        <span>تدفق داخل 🟢</span>
+      </div>
+      <div class="flow-bar-wrap">
+        <div class="flow-bar-fill" id="flowbar-IWM" style="width:50%"></div>
+      </div>
+    </div>
+    <div class="spark-wrap" id="spark-IWM"></div>
+  </div>
+
+  <footer>
+    البيانات من Yahoo Finance • تتأخر 15 دقيقة<br>
+    ليس توصية استثمارية
+  </footer>
+</div>
+
+<script>
+const SYMBOLS = ['QQQ', 'SPY', 'IWM'];
+
+function formatNum(n) {
+  if (n >= 1e9) return (n/1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n/1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(0) + 'K';
+  return n.toString();
+}
+
+function isMarketOpen() {
+  const now = new Date();
+  const ny = new Date(now.toLocaleString('en-US', { timeZone: 'America/New_York' }));
+  const day = ny.getDay();
+  const h = ny.getHours(), m = ny.getMinutes();
+  const mins = h * 60 + m;
+  return day >= 1 && day <= 5 && mins >= 570 && mins < 960; // 9:30–16:00
+}
+
+function updateMarketStatus() {
+  const open = isMarketOpen();
+  const dot = document.getElementById('marketDot');
+  const txt = document.getElementById('marketStatusText');
+  if (open) {
+    dot.className = 'status-dot open';
+    txt.textContent = 'السوق مفتوح الآن 🟢';
+  } else {
+    dot.className = 'status-dot closed';
+    txt.textContent = 'السوق مغلق حالياً 🔴';
+  }
+}
+
+async function fetchSymbol(symbol) {
+  const chartUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=5m&range=1d`;
+  const quoteUrl = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${symbol}`;
+  const chart2Url = `https://query2.finance.yahoo.com/v8/finance/chart/${symbol}?interval=5m&range=1d`;
+
+  const attempts = [
+    { url: chartUrl }, { url: quoteUrl }, { url: chart2Url }
+  ];
+
+  const proxyFns = [
+    (u) => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+    (u) => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`,
+    (u) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
+    (u) => `https://thingproxy.freeboard.io/fetch/${u}`,
+  ];
+
+  for (const attempt of attempts) {
+    for (const proxyFn of proxyFns) {
+      try {
+        const res = await fetch(proxyFn(attempt.url), { signal: AbortSignal.timeout(7000) });
+        if (!res.ok) continue;
+        const text = await res.text();
+        let parsed;
+        try {
+          const outer = JSON.parse(text);
+          parsed = outer.contents ? JSON.parse(outer.contents) : outer;
+        } catch { continue; }
+
+        if (parsed && parsed.quoteResponse && parsed.quoteResponse.result && parsed.quoteResponse.result[0]) {
+          const q = parsed.quoteResponse.result[0];
+          return { chart: { result: [{ meta: {
+            regularMarketPrice: q.regularMarketPrice,
+            chartPreviousClose: q.regularMarketPreviousClose,
+            regularMarketVolume: q.regularMarketVolume,
+            averageDailyVolume3Month: q.averageDailyVolume3Month,
+            averageDailyVolume10Day: q.averageDailyVolume10Day,
+          }, indicators: { quote: [{ close: [] }] } }] } };
+        }
+
+        if (parsed && parsed.chart && parsed.chart.result && parsed.chart.result[0]) return parsed;
+      } catch(e) { continue; }
+    }
+  }
+  throw new Error('all sources failed');
+}
+
+function renderSpark(symbol, closes) {
+  const wrap = document.getElementById('spark-' + symbol);
+  wrap.innerHTML = '';
+  if (!closes || closes.length < 2) return;
+  const max = Math.max(...closes);
+  const min = Math.min(...closes);
+  const range = max - min || 1;
+  const last = closes.length - 1;
+  closes.forEach((v, i) => {
+    const bar = document.createElement('div');
+    bar.className = 'spark-bar' + (i === last ? ' highlight' : '');
+    bar.style.height = (((v - min) / range) * 28 + 4) + 'px';
+    wrap.appendChild(bar);
+  });
+}
+
+async function fetchOne(symbol) {
+  document.getElementById('overlay-' + symbol).classList.remove('hidden');
+  try {
+    const data = await fetchSymbol(symbol);
+    const q = data?.chart?.result?.[0];
+    if (!q) throw new Error('no data');
+
+    const meta = q.meta;
+    const price = meta.regularMarketPrice;
+    const prev = meta.chartPreviousClose || meta.previousClose;
+    const change = price - prev;
+    const changePct = (change / prev) * 100;
+    const vol = meta.regularMarketVolume;
+    const avgVol = meta.averageDailyVolume3Month || meta.averageDailyVolume10Day;
+    const liquidity = (price * vol) / 1e9;
+    const liqRatio = avgVol > 0 ? ((vol / avgVol) * 100).toFixed(0) : '—';
+
+    // Flow estimation: ratio of today volume vs average
+    const flowPct = avgVol > 0 ? Math.min(Math.max((vol / avgVol), 0.1), 2) : 1;
+    // Map 0.5–1.5 range to 20%–80% bar
+    const barWidth = Math.min(Math.max(((flowPct - 0.5) / 1) * 60 + 20, 5), 95);
+
+    // Closes for sparkline
+    const closes = q.indicators?.quote?.[0]?.close?.filter(Boolean) || [];
+
+    // Update DOM
+    const priceEl = document.getElementById('price-' + symbol);
+    priceEl.textContent = '$' + price.toFixed(2);
+
+    const changeEl = document.getElementById('change-' + symbol);
+    changeEl.textContent = (change >= 0 ? '+' : '') + change.toFixed(2) + ' (' + changePct.toFixed(2) + '%)';
+    changeEl.className = 'etf-change ' + (change >= 0 ? 'up' : 'down');
+    priceEl.className = 'etf-price ' + (change >= 0 ? 'up' : 'down');
+
+    document.getElementById('vol-' + symbol).textContent = formatNum(vol);
+    document.getElementById('avgvol-' + symbol).textContent = formatNum(avgVol);
+    document.getElementById('liq-' + symbol).textContent = liquidity.toFixed(2) + 'B';
+
+    const ratioEl = document.getElementById('liqratio-' + symbol);
+    ratioEl.textContent = liqRatio + '%';
+    ratioEl.className = 'stat-value ' + (liqRatio > 100 ? 'up' : liqRatio < 80 ? 'down' : 'neutral');
+
+    document.getElementById('flowpct-' + symbol).textContent = liqRatio + '%';
+    document.getElementById('flowbar-' + symbol).style.width = barWidth + '%';
+    document.getElementById('flowbar-' + symbol).style.background =
+      barWidth > 55 ? 'var(--green)' : barWidth < 40 ? 'var(--red)' : 'var(--yellow)';
+
+    renderSpark(symbol, closes.slice(-20));
+
+    document.getElementById('overlay-' + symbol).classList.add('hidden');
+  } catch (e) {
+    const ov = document.getElementById('overlay-' + symbol);
+    ov.innerHTML = '<span style="color:var(--red)">⚠️ تعذّر جلب البيانات</span><span style="font-size:11px">حاول مجدداً</span>';
+    ov.classList.remove('hidden');
+  }
+}
+
+let autoTimer, countdown = 60;
+
+async function fetchAll() {
+  clearInterval(autoTimer);
+  const btn = document.getElementById('refreshBtn');
+  const spin = document.getElementById('spinIcon');
+  btn.classList.add('loading');
+  spin.classList.add('active');
+
+  updateMarketStatus();
+  await Promise.all(SYMBOLS.map(fetchOne));
+
+  const now = new Date();
+  document.getElementById('lastUpdateTime').textContent =
+    now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+  btn.classList.remove('loading');
+  spin.classList.remove('active');
+
+  // Auto refresh every 60s
+  countdown = 60;
+  autoTimer = setInterval(() => {
+    countdown--;
+    document.getElementById('countdown').textContent = `تحديث تلقائي بعد ${countdown} ثانية`;
+    if (countdown <= 0) fetchAll();
+  }, 1000);
+}
+
+// Init
+fetchAll();
+</script>
+
+</body>
+</html>
